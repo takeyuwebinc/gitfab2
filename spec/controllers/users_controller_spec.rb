@@ -180,6 +180,20 @@ describe UsersController, type: :controller do
 
   describe 'PATCH #update_password' do
     subject { patch :update_password, params: params }
+    before { sign_in user }
+
+    context '他人の名前を指定した場合' do
+      let(:user) { FactoryBot.create(:user, password_digest: nil) }
+      let(:victim) { FactoryBot.create(:user, password_digest: nil) }
+      let(:params) { { user_id: victim.name, password: 'password', password_confirmation: 'password' } }
+
+      it { expect { subject }.not_to change { victim.reload.password_digest } }
+
+      it '未ログインなら誰のパスワードも変更しない' do
+        sign_out
+        expect { subject }.not_to change { victim.reload.password_digest }
+      end
+    end
 
     context 'when password_digest does not exist' do # OAuth Sign up
       let(:user) { FactoryBot.create(:user, password_digest: nil) }

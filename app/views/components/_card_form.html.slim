@@ -14,13 +14,13 @@
             .delete.btn
               = ff.link_to_remove "Delete"
           - elsif figure.link.present?
-            iframe src="#{figure.link}"
+            iframe src="#{figure.embed_link}"
             .delete.btn
               = ff.link_to_remove "Delete"
             .caution
           - else
             = image_tag "/images/fallback/blank.png"
-            iframe src="#{figure.link}"
+            iframe src="#{figure.embed_link}"
             .edit.btn
               'edit
             .delete.btn

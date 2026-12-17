@@ -60,6 +60,14 @@ describe MembershipsController, type: :controller do
       it { expect { subject }.to_not change { membership.reload.role } }
     end
 
+    context '編集者が自分自身の role を変更しようとした場合' do
+      before { sign_in(user) }
+
+      let(:membership_params) { { role: 'admin' } }
+
+      it { expect { subject }.to_not change { membership.reload.role } }
+    end
+
     context 'when an anonymous' do
       let(:membership_params) { { role: 'admin' } }
 

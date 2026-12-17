@@ -8,10 +8,13 @@ class ProjectsController < ApplicationController
 
   before_action :load_owner, except: [:index, :new, :create, :fork, :change_order, :search]
   before_action :load_project, only: [:edit, :update, :destroy, :destroy_or_render_edit]
-  before_action :delete_collaborations, only: [:destroy, :destroy_or_render_edit]
   before_action :restrict_readonly_mode, only: %i[create update destroy destroy_or_render_edit fork change_order]
+  before_action :authenticate_user!, only: %i[new create]
 
   authorize_resource
+
+  # データを変更するため、必ず authorize_resource より後に実行する
+  before_action :delete_collaborations, only: [:destroy, :destroy_or_render_edit]
 
   def index
     projects = Project.published.includes(:figures, :owner)
@@ -41,6 +44,11 @@ class ProjectsController < ApplicationController
 
   def create
     @owner = Owner.find_by(params[:project][:owner_id]) || User.active.find(current_user.id)
+    unless can_create_project_for?(@owner)
+      render_403
+      return
+    end
+
     @project = @owner.projects.build(project_params)
     slug = project_params[:title].gsub(/\W|\s/, 'x').downcase
     @project.name = slug
@@ -159,11 +167,15 @@ class ProjectsController < ApplicationController
 
   def recipe_cards_list
     @project = @owner.projects.active.friendly.find(params[:project_id])
+    return render_404 unless can?(:read, @project)
+
     render 'recipe_cards_list'
   end
 
   def relation_tree
     @project = @owner.projects.friendly.find(params[:project_id])
+    return render_404 unless can?(:read, @project)
+
     @root = @project.root
     render 'relation_tree', format: 'json'
   end
@@ -199,6 +211,8 @@ class ProjectsController < ApplicationController
 
   def slideshow
     @project = @owner.projects.active.friendly.find(params[:project_id])
+    return render_404 unless can?(:read, @project)
+
     @cards = @project.states.includes(:figures).ordered_by_position.map { |state|
       [state] + state.visible_annotations.includes(:figures).ordered_by_position
     }.flatten
@@ -206,6 +220,11 @@ class ProjectsController < ApplicationController
   end
 
   private
+
+    # 自分自身、または自分が所属するグループだけを所有者に指定できる
+    def can_create_project_for?(owner)
+      owner.is_a?(Group) ? current_user.is_member_of?(owner) : owner == current_user
+    end
 
     def project_params
       if params[:project]

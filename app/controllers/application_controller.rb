@@ -65,7 +65,7 @@ class ApplicationController < ActionController::Base
         ip_address: request.remote_ip,
       )
       Sentry.set_extras(
-        params: params.to_unsafe_h,
+        params: request.filtered_parameters,
       )
     end
 

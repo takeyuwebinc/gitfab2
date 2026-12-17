@@ -29,7 +29,10 @@
         .url
           span
             'Website:
-          = link_to @owner.url, @owner.url
+          - if @owner.url.match?(%r{\Ahttps?://}i)
+            = link_to @owner.url, @owner.url, rel: "nofollow noopener"
+          - else
+            = @owner.url
 
       - if @owner.location.present?
         .location

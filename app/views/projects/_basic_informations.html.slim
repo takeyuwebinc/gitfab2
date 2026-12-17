@@ -76,9 +76,9 @@ section#basic-informations
                   a.carousel-control-next href="#carousel-modal-#{@project.id}" role="button" data-slide="next"
                     span.carousel-control-next-icon aria-hidden="true"
 
-      - elsif @project.figures.first.link.present?
+      - elsif @project.figures.first.embed_link.present?
         figure.visual
-          iframe src="#{@project.figures.first.link}"
+          iframe src="#{@project.figures.first.embed_link}"
 
     section.members
       .title Owner & Collaborators

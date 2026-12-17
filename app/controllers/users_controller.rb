@@ -2,7 +2,7 @@ class UsersController < ApplicationController
   include ReadonlyModeRestriction
 
   layout 'user'
-  before_action :authenticate_user!, only: %i[edit update destroy backup download_backup]
+  before_action :authenticate_user!, only: %i[edit update destroy update_password backup download_backup]
   before_action :restrict_readonly_mode, only: %i[create update destroy update_password]
 
   def index
@@ -68,11 +68,12 @@ class UsersController < ApplicationController
   end
 
   def update_password
-    user = User::PasswordAuth.find_by!(name: params[:user_id])
+    # URL の user_id は信用せず、必ずログイン中の本人だけを対象にする
+    user = User::PasswordAuth.find(current_user.id)
 
     if user.password_digest && !user.authenticate(params[:current_password])
       flash.now[:danger] = "現在のパスワードが間違っています"
-      @user = User.find_by(name: params[:user_id])
+      @user = User.find(current_user.id)
       render :edit
       return
     end
@@ -83,7 +84,7 @@ class UsersController < ApplicationController
     else
       flash.now[:danger] = "パスワードの更新に失敗しました"
       @update_password_error_messages = user.errors.full_messages
-      @user = User.find_by(name: params[:user_id])
+      @user = User.find(current_user.id)
       render :edit
     end
   end
