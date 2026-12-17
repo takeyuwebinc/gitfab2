@@ -21,4 +21,4 @@ li.comment id="card-comment-#{comment.id}"
           span.comment-tools
             = link_to "delete", card_comment_path(comment), method: :delete, remote: true, class: "btn delete-btn delete-comment"
       .body
-        == Sanitize.clean auto_link(comment.body, sanitize: false), Sanitize::Config::RELAXED
+        == Sanitize.clean auto_link(comment.body, sanitize: false), Sanitize::Config::COMMENT

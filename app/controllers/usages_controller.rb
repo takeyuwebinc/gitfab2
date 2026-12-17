@@ -5,6 +5,7 @@ class UsagesController < ApplicationController
 
   before_action :load_owner
   before_action :load_project
+  before_action :ensure_project_readable
   before_action :build_usage, only: [:new, :create]
   before_action :load_usage, only: [:edit, :update, :destroy]
   before_action :update_contribution, only: [:create, :update]
@@ -68,6 +69,10 @@ class UsagesController < ApplicationController
 
     def load_project
       @project = @owner.projects.active.friendly.find(params[:project_id])
+    end
+
+    def ensure_project_readable
+      render_404 unless can?(:read, @project)
     end
 
     def load_usage

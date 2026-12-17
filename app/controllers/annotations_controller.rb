@@ -5,6 +5,7 @@ class AnnotationsController < ApplicationController
 
   before_action :load_owner
   before_action :load_project
+  before_action :ensure_project_readable
   before_action :load_state
   before_action :load_annotation, only: [:edit, :show, :update, :destroy]
   before_action :build_annotation, only: [:new, :create]
@@ -64,7 +65,8 @@ class AnnotationsController < ApplicationController
 
   def to_state
     annotation = @state.annotations.find(params[:annotation_id])
-    if can?(:manage, annotation)
+    # Annotation の投稿者というだけでは、他人のプロジェクトの構成を変えられない
+    if can?(:manage, @project)
       state = annotation.to_state!(@project)
       render json: {'$oid' => state.id}
     else
@@ -82,6 +84,10 @@ class AnnotationsController < ApplicationController
 
     def load_project
       @project = @owner.projects.active.friendly.find(params[:project_id])
+    end
+
+    def ensure_project_readable
+      render_404 unless can?(:read, @project)
     end
 
     def load_state

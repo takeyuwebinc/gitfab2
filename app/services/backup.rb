@@ -15,6 +15,8 @@ class Backup
     generate_json_files
     copy_contents
     generate_zip_file
+  ensure
+    # 途中で失敗しても、個人情報を含む作業ファイルを残さない
     remove_json_files
   end
 
@@ -23,7 +25,8 @@ class Backup
   end
 
   def zip_path
-    ZIP_OUTPUT_DIR.join(zip_filename)
+    # 名前は変更・再利用されるため、他人のファイルと衝突しない id で保存する
+    ZIP_OUTPUT_DIR.join("#{user.id}.zip")
   end
 
   def zip_exist?
@@ -49,7 +52,7 @@ class Backup
     attr_reader :user
 
     def json_output_dir
-      BACKUP_DIR.join(user.name)
+      BACKUP_DIR.join('work', user.id.to_s)
     end
 
     def generate_json_files

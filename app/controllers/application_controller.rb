@@ -16,13 +16,20 @@ class ApplicationController < ActionController::Base
   def current_user
     @current_user ||= begin
       return unless session[:su]
-      User.readonly.active.find_by(id: session[:su])
+      user = User.readonly.active.find_by(id: session[:su])
+      user if user && valid_session_fingerprint?(user)
     end
   end
   helper_method :current_user
 
+  # パスワードが変わると値も変わるため、変更前に作られたセッションは無効になる
+  def self.session_fingerprint(user)
+    Digest::SHA256.hexdigest("#{user.id}:#{user.password_digest}")
+  end
+
   def current_user=(user)
     session[:su] = user&.id
+    session[:su_fingerprint] = user && self.class.session_fingerprint(user)
     @current_user = user
   end
 
@@ -39,6 +46,12 @@ class ApplicationController < ActionController::Base
   end
 
   private
+
+    def valid_session_fingerprint?(user)
+      ActiveSupport::SecurityUtils.secure_compare(
+        session[:su_fingerprint].to_s, self.class.session_fingerprint(user)
+      )
+    end
 
     def store_location
       return if !request.get? || !request.format.html? || request.xhr?

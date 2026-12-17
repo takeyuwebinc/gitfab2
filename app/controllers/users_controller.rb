@@ -79,6 +79,7 @@ class UsersController < ApplicationController
     end
 
     if user.update(password: params[:password], password_confirmation: params[:password_confirmation])
+      self.current_user = user # この端末のセッションだけを引き継ぐ
       flash[:success] = "パスワードを更新しました"
       redirect_to edit_user_path
     else

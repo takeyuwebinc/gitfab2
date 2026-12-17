@@ -267,7 +267,7 @@ describe UsersController, type: :controller do
 
     before do
       Rails.root.join('tmp', 'backup', 'zip').mkpath
-      File.open(Rails.root.join('tmp', 'backup', 'zip', "#{user.name}_backup.zip"), 'w')
+      File.open(Rails.root.join('tmp', 'backup', 'zip', "#{user.id}.zip"), 'w')
       sign_in user
     end
 
