@@ -1,0 +1,63 @@
+#!/usr/bin/env ruby
+# 手元で通す検査。全ステップを実行し、すべて通ったときだけ、検査した commit に commit status「signoff」を付ける。
+#
+#   bin/ci
+#
+# 前提:
+#   - Ruby が .ruby-version の版で、MySQL 互換の DB に config/database.yml の設定で接続できること。
+#     サンドボックスでは bin/agent-setup が用意する。開発機では compose の app コンテナの中で実行する
+#   - signoff には gh と gh-signoff（basecamp/gh-signoff）が要る。gh signoff は、未コミットの変更があるか、
+#     commit を push していないと断る
+#
+# signoff は開始時の HEAD に付ける（gh signoff --commit）。検査の途中で HEAD が動いても、検査していない commit には付けない。
+# bin/rubocop はステップに入れない。master で終了コード 2 になる（.rubocop_todo.yml に廃止された cop の名前がある）
+
+require "fileutils"
+
+APP_ROOT = File.expand_path("..", __dir__)
+
+STEPS = [
+  [ "Setup: Gems", {}, "bundle check || bundle install" ],
+  [ "Setup: npm packages", {}, "npm ci" ],
+  # app/assets/builds/like.js は git の管理外。無いと ProjectsController の spec が 500 で失敗する
+  [ "Build: JavaScript", {}, "npm run build" ],
+  [ "Tests: Prepare database", { "RAILS_ENV" => "test" }, "bin/rails db:test:prepare" ],
+  # spec/spec_helper.rb は、CI が設定されていると Coveralls へ送ろうとする
+  [ "Tests: RSpec", { "CI" => nil }, "bundle exec rspec" ]
+].freeze
+
+def git(*args)
+  IO.popen([ "git", *args ], &:read).strip
+end
+
+Dir.chdir(APP_ROOT) do
+  # gh signoff が最後に断る状態を、テストを全部実行する前に止める
+  dirty = git("status", "--porcelain")
+  abort "bin/ci: 未コミットの変更がある。コミットして push してから実行する\n#{dirty}" unless dirty.empty?
+  sha = git("rev-parse", "HEAD")
+  abort "bin/ci: HEAD を読めない" unless $?.success?
+  puts "== Checking #{sha[0, 7]} =="
+
+  # config/database.yml は git の管理外
+  unless File.exist?("config/database.yml")
+    FileUtils.cp "config/database.ymls/development.yml", "config/database.yml"
+  end
+
+  results = STEPS.map do |title, env, command|
+    puts "\n== #{title} ==", "$ #{command}"
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    ok = system(env, command)
+    [ title, ok, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started ]
+  end
+
+  puts "\n== Summary =="
+  results.each { |title, ok, elapsed| puts format("%s %s (%.1fs)", ok ? "OK  " : "FAIL", title, elapsed) }
+
+  unless results.all? { |_, ok, _| ok }
+    puts "\n失敗したステップがあるため signoff を付けない"
+    exit 1
+  end
+
+  puts "\n== Signoff #{sha[0, 7]} =="
+  exit 1 unless system("gh", "signoff", "--commit", sha)
+end
