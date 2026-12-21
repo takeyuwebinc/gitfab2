@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# 新しいサンドボックス（Debian。Ruby も Node もコンパイラも無い）で、検査一式（bin/ci）を動かせる所まで準備する。
+# 開発の統制の機械が、リポジトリを取得した直後に、サンドボックスの中で 1 回動かす。
+# 手元の開発機では使わない（sudo apt-get で OS のパッケージを入れ、DB の root の認証方式を変える）。
+# 「== 名前 ==」の行は、機械が準備の時間を区切る印なので消さない
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== OS のパッケージ =="
+# サンドボックスは、起動の直後に自分で apt-get を動かしていることがある。終わるまで待つ（最大 5 分）
+for _ in $(seq 60); do sudo apt-get update -q && break; sleep 5; done
+# 1〜2 行目: Ruby と gem の拡張の組み立て
+# 3 行目: mysql2 gem と DB。compose の mysql:8.0 のイメージはサンドボックスから取得できないので、Debian の MariaDB を使う
+# 4 行目: rmagick gem（stl2gif が使う）、アセットと webpack のビルドに使う Node
+# 5 行目: アップローダーと STL の描画が使うコマンド（docker/Dockerfile.dev と同じ）
+sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -q -y --no-install-recommends \
+  build-essential pkg-config zlib1g-dev libffi-dev libyaml-dev libssl-dev libreadline-dev libgmp-dev \
+  autoconf bison ca-certificates \
+  default-libmysqlclient-dev mariadb-server mariadb-client \
+  libmagickwand-dev nodejs npm \
+  libvips libimage-exiftool-perl povray povray-includes
+
+echo "== mise と、.ruby-version の Ruby =="
+export PATH="$HOME/.local/bin:$PATH"
+command -v mise >/dev/null || curl -fsS https://mise.run | sh
+# mise.toml が無く、Ruby の版は .ruby-version だけにある。mise は、この設定が無いと .ruby-version を読まない
+mise settings add idiomatic_version_file_enable_tools ruby
+mise trust -q . || true
+mise install
+# この後のログインシェル（bash -lc）で、ruby・bundle がそのまま使えるようにする
+grep -q 'mise activate' "$HOME/.bash_profile" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"; eval "$(mise activate bash --shims)"' >> "$HOME/.bash_profile"
+eval "$(mise activate bash --shims)"
+
+echo "== DB のサーバー =="
+sudo service mariadb start
+for _ in $(seq 30); do sudo mariadb-admin ping --silent && break; sleep 1; done
+# Debian の MariaDB の root は unix_socket 認証だけで、OS の root からしか接続できない。
+# database.yml の既定（root、パスワード無し、localhost）のまま、sudo の無い利用者から接続できるようにする
+sudo mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('') OR unix_socket"
+# sudo 無しで接続できることを、gem の取得より前に確かめる
+mariadb -uroot -e "SELECT VERSION()"
+
+echo "== gem と npm のパッケージ =="
+# jaro_winkler 1.5.3（rubocop 0.74 が依存する）の拡張は、GCC 14 がエラーにするポインタ型の不一致を含む。警告に戻して組み立てる
+bundle config set --global build.jaro_winkler --with-cflags=-Wno-error=incompatible-pointer-types
+bundle install
+npm ci
+
+echo "== DB =="
+# config/database.yml は git の管理外
+[ -f config/database.yml ] || cp config/database.ymls/development.yml config/database.yml
+RAILS_ENV=test bin/rails db:prepare
+
+echo "== 検査を通した印を付ける道具 =="
+# gh extension install は GitHub の API を使い、資格情報が無いか狭いと断られる。その場合は、公開のリポジトリを git で取得して置く
+if ! gh extension list 2>/dev/null | grep -q 'gh-signoff'; then
+  gh extension install basecamp/gh-signoff ||
+    git clone -q --depth 1 https://github.com/basecamp/gh-signoff "${XDG_DATA_HOME:-$HOME/.local/share}/gh/extensions/gh-signoff"
+fi
+gh extension list | grep -q 'gh-signoff'
+
+ruby -v; node -v; mariadb --version
+echo "== 準備が済んだ =="
