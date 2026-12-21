@@ -6,5 +6,6 @@ module AuthHelper
 
   def sign_out
     session.delete(:su)
+    session.delete(:su_fingerprint)
   end
 end

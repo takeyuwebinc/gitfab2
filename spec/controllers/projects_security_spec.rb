@@ -27,4 +27,25 @@ describe ProjectsController, type: :controller do
     }.not_to change(Project, :count)
     expect(response).to have_http_status(:forbidden)
   end
+
+  it '所属していないグループを所有者に指定したプロジェクトを作成させない' do
+    sign_in stranger
+    group = FactoryBot.create(:group)
+    expect {
+      post :create, params: { project: { title: 'x', owner_id: group.slug } }
+    }.not_to change(Project, :count)
+    expect(response).to have_http_status(:forbidden)
+  end
+
+  it '編集者が更新パラメータでプロジェクトを削除状態にできない' do
+    group = FactoryBot.create(:group)
+    group_project = FactoryBot.create(:group_project, owner: group, is_private: false)
+    editor = FactoryBot.create(:user)
+    FactoryBot.create(:membership, group: group, user: editor, role: 'editor')
+    sign_in editor
+
+    patch :update, params: { owner_name: group.slug, id: group_project.id, project: { is_deleted: true } }
+
+    expect(group_project.reload.is_deleted).to be false
+  end
 end

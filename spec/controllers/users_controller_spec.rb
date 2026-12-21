@@ -226,6 +226,12 @@ describe UsersController, type: :controller do
           let(:password_confirmation) { password }
           it { is_expected.to redirect_to edit_user_path }
           it { expect{ subject }.to change{ user.reload.password_digest } }
+
+          it 'パスワード変更後も現在のセッションは有効なまま' do
+            subject
+            get :edit
+            expect(response).to be_successful
+          end
         end
 
         context 'when password and password_confirmation are not the same' do
@@ -357,6 +363,20 @@ describe UsersController, type: :controller do
         patch :update_password, params: { user_id: user.name, password: 'newpass', password_confirmation: 'newpass' }
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq(ReadonlyModeRestriction::READONLY_MODE_ERROR_MESSAGE)
+      end
+    end
+  end
+
+  describe 'Sentry へのパラメータ送信' do
+    it 'パスワードを伏せたパラメータを送る' do
+      allow(Sentry).to receive(:set_extras)
+      post :create, params: {
+        user: { name: 'x', password: 'secret-password', password_confirmation: 'secret-password' }
+      }
+      expect(Sentry).to have_received(:set_extras) do |extras|
+        json = extras[:params].to_json
+        expect(json).not_to include('secret-password')
+        expect(json).to include('[FILTERED]')
       end
     end
   end
