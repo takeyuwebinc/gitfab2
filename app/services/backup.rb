@@ -36,6 +36,9 @@ class Backup
   end
 
   def self.delete_old_files(before = 3.days.ago)
+    # 保存先は最初のバックアップを作るときにできる。それまでは消すものが無い
+    return unless ZIP_OUTPUT_DIR.exist?
+
     ZIP_OUTPUT_DIR.each_child do |zip|
       s = File::Stat.new(zip)
       if s.mtime.to_date <= before
