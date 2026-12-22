@@ -20,6 +20,15 @@ describe Backup do
       before { Backup.delete_old_files(4.day.ago) }
       it { is_expected.to eq true }
     end
+
+    # 取得した直後のリポジトリや、まだ 1 件もバックアップを作っていない環境の状態
+    context '保存先のディレクトリがまだ無いとき' do
+      before { stub_const('Backup::ZIP_OUTPUT_DIR', Pathname.new(Dir.mktmpdir).join('zip')) }
+
+      it '何も削除せずに終わる' do
+        expect { Backup.delete_old_files }.not_to raise_error
+      end
+    end
   end
 
   describe '#create' do
