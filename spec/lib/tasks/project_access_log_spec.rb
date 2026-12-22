@@ -10,7 +10,9 @@ describe 'project_access_log' do
 
   describe 'project_access_log:log_from_csv' do
     subject { @rake['project_access_log:log_from_csv'].invoke(csv_path) }
-    let(:csv_path) { Rails.root.join('tmp', 'log_csv_test.csv') }
+    # 取得した直後のリポジトリには tmp が無いので、リポジトリの中には書かない
+    let(:csv_dir) { Pathname.new(Dir.mktmpdir) }
+    let(:csv_path) { csv_dir.join('log_csv_test.csv') }
 
     before do
       FactoryBot.create(:user_project, name: 'hoge',owner: FactoryBot.create(:user, name: 'owner1'))
@@ -26,7 +28,7 @@ describe 'project_access_log' do
       @rake['project_access_log:log_from_csv'].reenable
     end
 
-    after { FileUtils.rm(csv_path, force: true) }
+    after { FileUtils.rm_rf(csv_dir) }
 
     it do
       expect{ subject }.to change{ ProjectAccessLog.count }.from(0).to(4)
