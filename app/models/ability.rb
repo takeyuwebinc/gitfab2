@@ -7,7 +7,11 @@ class Ability
     user ||= User.new
     can :manage, User, id: user.id
     can :manage, Membership do |membership|
-      user.is_admin_of?(membership.group) || user == membership.user
+      user.is_admin_of?(membership.group)
+    end
+    # 本人には update を許可しない（自分の role を admin に変更できてしまうため）
+    can %i[read destroy], Membership do |membership|
+      user == membership.user
     end
     can :create, Card::Usage do |_card|
       user.persisted?

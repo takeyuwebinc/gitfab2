@@ -6,6 +6,8 @@ class ProjectCommentsController < ApplicationController
 
   def create
     project = Project.find(params[:project_id])
+    return render_404 unless can?(:read, project)
+
     project_comment = ProjectComment.build_from(project, current_user, project_comment_params)
 
     if detect_spam_keyword(contents: project_comment.body, content_type: "ProjectComment")

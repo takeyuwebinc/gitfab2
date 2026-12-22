@@ -19,7 +19,14 @@ class Figure < ApplicationRecord
   mount_uploader :content, FigureUploader
   belongs_to :figurable, polymorphic: true
 
+  YOUTUBE_EMBED_URL = %r{\A(?:https?:)?//(?:www\.)?youtube(?:-nocookie)?\.com/embed/[\w-]+(?:\?[\w=&%.-]*)?\z}
+
   before_save :format_youtube_link
+
+  # iframe の src に出力してよい URL だけを返す（javascript: などを出力しないため）
+  def embed_link
+    link if link.to_s.match?(YOUTUBE_EMBED_URL)
+  end
 
   def dup_document
     dup.tap do |doc|

@@ -10,7 +10,7 @@
               .row
                 h1.title= card.title
 
-            - youtube_url = card.figures.first&.link
+            - youtube_url = card.figures.first&.embed_link
             - if youtube_url.present?
               .row.justify-content-center.mb-3
                 iframe src="#{youtube_url}" width="640" height="360"

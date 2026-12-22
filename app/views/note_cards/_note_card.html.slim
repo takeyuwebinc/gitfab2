@@ -29,7 +29,7 @@ article class="card note_card" id="#{card.id}"
 
         .description
           - note_card_url = project_note_card_path(@owner, @project, card)
-          == truncate_html Sanitize.clean(card.description, Sanitize::Config::RELAXED), length: 220, omission: link_to("…", note_card_url)
+          == truncate_html Sanitize.clean(card.description, Sanitize::Config::COMMENT), length: 220, omission: link_to("…", note_card_url)
       .right
         - if card.figures.present? && card.figures.first.content.present?
           = render "components/card_figures", card: card

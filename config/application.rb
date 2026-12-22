@@ -9,6 +9,7 @@ Bundler.require(*Rails.groups)
 require_relative "../lib/core_ext/warning"
 # require_relative "../lib/middlewares/jp_only"
 require_relative "../lib/middlewares/maintenance_mode"
+require_relative "../lib/middlewares/uploads_security_headers"
 
 module Gitfab2
   class Application < Rails::Application
@@ -33,5 +34,6 @@ module Gitfab2
 
     # config.middleware.insert 0, Middlewares::JpOnly
     config.middleware.insert 0, Middlewares::MaintenanceMode
+    config.middleware.insert 1, Middlewares::UploadsSecurityHeaders
   end
 end

@@ -1,6 +1,6 @@
 - figures = card.figures.to_a
 - attachments = card.attachments.to_a
-- youtube_url = figures.first&.link
+- youtube_url = figures.first&.embed_link
 - if youtube_url.present?
   figure
     iframe src="#{youtube_url}"

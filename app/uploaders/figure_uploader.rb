@@ -17,7 +17,7 @@ class FigureUploader < CarrierWave::Uploader::Base
     process resize_to_fit: [820, 10_000]
   end
 
-  def extension_white_list
+  def extension_allowlist
     %w(jpg jpeg gif png)
   end
 

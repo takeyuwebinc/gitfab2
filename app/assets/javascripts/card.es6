@@ -247,7 +247,7 @@ $(function() {
         const title = $(element).find(".title").first().text();
         const text = position + ": " + title;
 
-        select.append($("<option>").html(text).val(dst_state_id));
+        select.append($("<option>").text(text).val(dst_state_id));
       });
 
       state_convert_modal.modal("show");

@@ -28,6 +28,17 @@ describe Backup do
       backup = Backup.new(user)
       expect { backup.create }.to change { backup.zip_exist? }.from(false).to(true)
     end
+
+    it '名前を使い回した別ユーザーとバックアップの保存先を共有しない' do
+      original = create(:user, name: 'backup-user')
+      original_backup = Backup.new(original)
+      original_backup.create
+      original.update!(name: 'backup-user-2')
+      other = create(:user, name: 'backup-user')
+
+      expect(Backup.new(other).zip_path).not_to eq original_backup.zip_path
+      expect(Backup.new(other).zip_exist?).to be false
+    end
   end
 
   # MySQL は同じ position の行の順序を保証しない。手元の MySQL 8.0 では、position だけで

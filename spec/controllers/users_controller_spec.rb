@@ -180,6 +180,20 @@ describe UsersController, type: :controller do
 
   describe 'PATCH #update_password' do
     subject { patch :update_password, params: params }
+    before { sign_in user }
+
+    context '他人の名前を指定した場合' do
+      let(:user) { FactoryBot.create(:user, password_digest: nil) }
+      let(:victim) { FactoryBot.create(:user, password_digest: nil) }
+      let(:params) { { user_id: victim.name, password: 'password', password_confirmation: 'password' } }
+
+      it { expect { subject }.not_to change { victim.reload.password_digest } }
+
+      it '未ログインなら誰のパスワードも変更しない' do
+        sign_out
+        expect { subject }.not_to change { victim.reload.password_digest }
+      end
+    end
 
     context 'when password_digest does not exist' do # OAuth Sign up
       let(:user) { FactoryBot.create(:user, password_digest: nil) }
@@ -212,6 +226,12 @@ describe UsersController, type: :controller do
           let(:password_confirmation) { password }
           it { is_expected.to redirect_to edit_user_path }
           it { expect{ subject }.to change{ user.reload.password_digest } }
+
+          it 'パスワード変更後も現在のセッションは有効なまま' do
+            subject
+            get :edit
+            expect(response).to be_successful
+          end
         end
 
         context 'when password and password_confirmation are not the same' do
@@ -253,7 +273,7 @@ describe UsersController, type: :controller do
 
     before do
       Rails.root.join('tmp', 'backup', 'zip').mkpath
-      File.open(Rails.root.join('tmp', 'backup', 'zip', "#{user.name}_backup.zip"), 'w')
+      File.open(Rails.root.join('tmp', 'backup', 'zip', "#{user.id}.zip"), 'w')
       sign_in user
     end
 
@@ -343,6 +363,20 @@ describe UsersController, type: :controller do
         patch :update_password, params: { user_id: user.name, password: 'newpass', password_confirmation: 'newpass' }
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq(ReadonlyModeRestriction::READONLY_MODE_ERROR_MESSAGE)
+      end
+    end
+  end
+
+  describe 'Sentry へのパラメータ送信' do
+    it 'パスワードを伏せたパラメータを送る' do
+      allow(Sentry).to receive(:set_extras)
+      post :create, params: {
+        user: { name: 'x', password: 'secret-password', password_confirmation: 'secret-password' }
+      }
+      expect(Sentry).to have_received(:set_extras) do |extras|
+        json = extras[:params].to_json
+        expect(json).not_to include('secret-password')
+        expect(json).to include('[FILTERED]')
       end
     end
   end

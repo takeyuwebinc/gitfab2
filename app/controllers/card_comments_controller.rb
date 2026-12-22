@@ -6,6 +6,8 @@ class CardCommentsController < ApplicationController
 
   def create
     card = Card.find(params[:card_id])
+    return render_404 unless can?(:read, card.project)
+
     comment = CardComment.build_from(card, current_user, { body: params[:body] })
 
     if detect_spam_keyword(contents: comment.body, content_type: "CardComment")

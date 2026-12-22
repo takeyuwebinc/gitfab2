@@ -6,6 +6,7 @@ class NoteCardsController < ApplicationController
 
   before_action :load_owner
   before_action :load_project
+  before_action :ensure_project_readable
   before_action :load_note_card, only: [:show, :edit, :update, :destroy]
   before_action :build_note_card, only: [:new, :create]
   before_action :update_contribution, only: [:create, :update]
@@ -80,6 +81,10 @@ class NoteCardsController < ApplicationController
 
     def load_project
       @project = @owner.projects.active.friendly.find(params[:project_id])
+    end
+
+    def ensure_project_readable
+      render_404 unless can?(:read, @project)
     end
 
     def load_note_card
